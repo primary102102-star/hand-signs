@@ -1,0 +1,227 @@
+<title>Hand signs</title>
+<meta name="claude:search" content="A phone-friendly app that turns hand signs into glowing energy effects. Use the camera to track your hands (open palm, fist, two fingers, two hands together) or drag a finger on screen. Dark full-screen canvas with blue, red and purple particle effects and a domain-style flash. Similar to anime hand-sign filter apps.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap">
+<style>
+/* Layout: full-screen stage (camera + canvas) with a slim header and a bottom control bar floating over it. Single dark look by choice. */
+:root{
+  --bg:#07060d; --fg:#eceaf6; --mute:#9a96b5; --line:#2d2a47; --panel:rgba(14,12,28,.74);
+  --blue:#4cc3ff; --red:#ff3b4d; --purple:#b46bff;
+  --display:'Chakra Petch',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;-webkit-tap-highlight-color:transparent}
+#app{position:relative;height:100%;overflow:hidden;background:radial-gradient(120% 80% at 50% 0%,#15112b 0%,var(--bg) 60%)}
+#cam,#fx{position:absolute;inset:0;width:100%;height:100%}
+#cam{object-fit:cover;transform:scaleX(-1);z-index:0}
+#fx{z-index:1;touch-action:none}
+.shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to bottom,rgba(7,6,13,.7),rgba(7,6,13,0) 28%,rgba(7,6,13,0) 62%,rgba(7,6,13,.8))}
+header,footer{position:absolute;left:0;right:0;z-index:2}
+header{top:0;padding-block:12px}
+footer{bottom:0;padding-block:12px}
+.in{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font:700 20px/1.1 var(--display);letter-spacing:.06em;text-transform:uppercase}
+#chip{font:500 13px/1 var(--display);letter-spacing:.05em;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg);min-width:0}
+#note{margin:10px 0 0;max-width:46ch;font-size:13px;line-height:1.45;color:var(--mute);text-wrap:pretty}
+.bar{display:flex;gap:8px;flex-wrap:wrap}
+.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px}
+button{font:600 13px/1.1 var(--body);color:var(--fg);min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.modes button[aria-pressed="true"]{border-color:currentColor;box-shadow:0 0 18px -4px currentColor}
+.modes [data-k=blue]{color:var(--blue)}.modes [data-k=red]{color:var(--red)}.modes [data-k=purple]{color:var(--purple)}.modes [data-k=domain]{color:var(--fg)}
+#cambtn{flex:1;background:var(--fg);color:var(--bg);border-color:var(--fg)}
+</style>
+
+<div id="app">
+  <video id="cam" playsinline muted hidden></video>
+  <div class="shade"></div>
+  <canvas id="fx"></canvas>
+  <header><div class="in">
+    <div class="top"><h1>Hand signs</h1><span id="chip">Touch and drag</span></div>
+    <p id="note">Pick an effect below and drag a finger on the screen. Start the camera to use real hand signs.</p>
+  </div></header>
+  <footer><div class="in">
+    <div class="modes" role="group" aria-label="Effect">
+      <button type="button" data-k="blue" aria-pressed="true">Blue</button>
+      <button type="button" data-k="red" aria-pressed="false">Red</button>
+      <button type="button" data-k="purple" aria-pressed="false">Purple</button>
+      <button type="button" data-k="domain" aria-pressed="false">Domain</button>
+    </div>
+    <div class="bar"><button type="button" id="cambtn">Start camera</button></div>
+  </div></footer>
+</div>
+
+<script>
+(()=>{
+const $=s=>document.querySelector(s);
+const cv=$('#fx'),ctx=cv.getContext('2d'),video=$('#cam'),chip=$('#chip'),note=$('#note'),camBtn=$('#cambtn');
+const HANDS_BASE='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/';
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);}
+addEventListener('resize',resize);resize();
+
+function sprite(r,g,b){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba('+r+','+g+','+b+',.85)');gr.addColorStop(1,'rgba('+r+','+g+','+b+',0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return c;}
+const SP={blue:sprite(76,195,255),red:sprite(255,59,77),purple:sprite(180,107,255),white:sprite(255,255,255)};
+const RING={blue:'76,195,255',red:'255,59,77',purple:'180,107,255'};
+const NAMES={blue:'Blue orb',red:'Red burst',purple:'Purple collision',domain:'Domain flash'};
+const rnd=(a,b)=>a+Math.random()*(b-a);
+
+let parts=[],rings=[],cores=[];
+const tm={red:0,purple:0,dom:0};
+function spawn(k,x,y,vx,vy,life,s){if(parts.length>700)parts.shift();parts.push({k,x,y,vx,vy,life,max:life,s});}
+function ring(x,y,k,lim,v){rings.push({x,y,k,r:10,v,life:.7,max:.7,lim});}
+
+function effect(k,x,y,dt,t){
+  if(k==='blue'){
+    cores.push({k:'blue',x,y,s:80+10*Math.sin(t*9)});
+    for(let i=0;i<3;i++){const a=rnd(0,6.283),r=rnd(50,110);spawn('blue',x+Math.cos(a)*r,y+Math.sin(a)*r,-Math.sin(a)*170-Math.cos(a)*70,Math.cos(a)*170-Math.sin(a)*70,rnd(.4,.8),rnd(10,22));}
+  }else if(k==='red'){
+    cores.push({k:'red',x,y,s:60+25*Math.abs(Math.sin(t*12))});
+    tm.red-=dt;
+    if(tm.red<=0){tm.red=.32;ring(x,y,'red',220,520);for(let i=0;i<18;i++){const a=i/18*6.283+rnd(-.1,.1),v=rnd(220,420);spawn('red',x,y,Math.cos(a)*v,Math.sin(a)*v,rnd(.4,.8),rnd(10,20));}}
+  }else if(k==='purple'){
+    cores.push({k:'purple',x,y,s:140+16*Math.sin(t*10)});cores.push({k:'white',x,y,s:60});
+    for(let i=0;i<4;i++){const a=rnd(0,6.283),r=rnd(80,150),c=Math.random()<.5?'blue':'red';spawn(c,x+Math.cos(a)*r,y+Math.sin(a)*r,-Math.cos(a)*200-Math.sin(a)*140,-Math.sin(a)*200+Math.cos(a)*140,rnd(.4,.7),rnd(10,20));}
+    tm.purple-=dt;
+    if(tm.purple<=0){tm.purple=.5;ring(x,y,'purple',300,600);}
+  }
+}
+
+let dom=0,domTarget=false;
+function draw(dt,t){
+  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
+  dom+=((domTarget?1:0)-dom)*Math.min(1,dt*6);
+  const cx=W/2,cy=H/2;
+  if(dom>.01){
+    const j=dom*4;ctx.setTransform(DPR,0,0,DPR,rnd(-j,j)*DPR,rnd(-j,j)*DPR);
+    ctx.globalCompositeOperation='source-over';
+    ctx.fillStyle='rgba(4,0,16,'+(dom*.7)+')';ctx.fillRect(-10,-10,W+20,H+20);
+    ctx.globalCompositeOperation='lighter';
+    ctx.strokeStyle='rgba(180,107,255,'+(dom*.28)+')';ctx.lineWidth=1.5;
+    const far=Math.hypot(W,H);
+    for(let i=0;i<28;i++){const a=i/28*6.283+t*.25;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*40,cy+Math.sin(a)*40);ctx.lineTo(cx+Math.cos(a)*far,cy+Math.sin(a)*far);ctx.stroke();}
+    ctx.globalAlpha=dom;const s=180+30*Math.sin(t*8);ctx.drawImage(SP.purple,cx-s,cy-s,s*2,s*2);ctx.drawImage(SP.white,cx-s/3,cy-s/3,s*.66,s*.66);ctx.globalAlpha=1;
+    tm.dom-=dt;if(domTarget&&tm.dom<=0){tm.dom=.35;ring(cx,cy,'purple',far,720);}
+  }
+  ctx.globalCompositeOperation='lighter';
+  parts=parts.filter(p=>(p.life-=dt)>0);
+  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.985;p.vy*=.985;const a=p.life/p.max,s=p.s*(.5+a*.8);ctx.globalAlpha=a;ctx.drawImage(SP[p.k],p.x-s,p.y-s,s*2,s*2);}
+  for(const c of cores){ctx.globalAlpha=.95;ctx.drawImage(SP[c.k],c.x-c.s,c.y-c.s,c.s*2,c.s*2);}
+  rings=rings.filter(r=>(r.life-=dt)>0&&r.r<r.lim);
+  for(const r of rings){r.r+=r.v*dt;ctx.globalAlpha=Math.max(0,r.life/r.max);ctx.strokeStyle='rgba('+RING[r.k]+',1)';ctx.lineWidth=4;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,6.283);ctx.stroke();}
+  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  cores=[];
+}
+
+/* Hand tracking */
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function classify(l){
+  const ext=[[8,6],[12,10],[16,14],[20,18]].map(([t,p])=>dist(l[t],l[0])>dist(l[p],l[0])*1.1);
+  const n=ext.filter(Boolean).length;
+  if(n>=3)return 'open';
+  if(n===0)return 'fist';
+  if(ext[0]&&ext[1]&&!ext[2]&&!ext[3])return 'two';
+  return 'other';
+}
+const hist=[];
+function stable(i,g){const h=hist[i]||(hist[i]=[]);h.push(g);if(h.length>4)h.shift();const c={};h.forEach(x=>c[x]=(c[x]||0)+1);return Object.keys(c).sort((a,b)=>c[b]-c[a])[0];}
+function toScr(p){const vw=video.videoWidth||640,vh=video.videoHeight||480,s=Math.max(W/vw,H/vh);return{x:(W-vw*s)/2+(1-p.x)*vw*s,y:(H-vh*s)/2+p.y*vh*s};}
+
+let hands=null,stream=null,handsData=[],seen=0,camOn=false,twoT=0,purpleT=0,dots=[];
+function camEffects(dt,t,active){
+  dots=[];
+  if(!camOn||performance.now()-seen>400||!handsData.length){twoT=0;purpleT=0;return false;}
+  const hs=handsData.map((l,i)=>{
+    const g=stable(i,classify(l));
+    const pts=[0,5,9,13,17].map(j=>toScr(l[j]));
+    const c={x:pts.reduce((a,p)=>a+p.x,0)/5,y:pts.reduce((a,p)=>a+p.y,0)/5};
+    [4,8,12,16,20].forEach(j=>dots.push(toScr(l[j])));
+    return{g,c};
+  });
+  let two=false,pur=false;
+  if(hs.length===2&&hs.every(h=>h.g==='open'||h.g==='fist')&&dist(hs[0].c,hs[1].c)<W*.3){
+    pur=true;purpleT+=dt;
+    effect('purple',(hs[0].c.x+hs[1].c.x)/2,(hs[0].c.y+hs[1].c.y)/2,dt,t);active.add('purple');
+  }else{
+    purpleT=0;
+    for(const h of hs){
+      if(h.g==='open'){effect('blue',h.c.x,h.c.y,dt,t);active.add('blue');}
+      else if(h.g==='fist'){effect('red',h.c.x,h.c.y,dt,t);active.add('red');}
+      else if(h.g==='two'){two=true;}
+    }
+  }
+  twoT=two?twoT+dt:0;
+  if(twoT>.3||purpleT>1.2){domTarget=true;active.add('domain');}
+  return true;
+}
+
+/* Touch and mouse */
+let sel='blue';const ptrs=new Map();
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});});
+cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});});
+['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,e=>ptrs.delete(e.pointerId)));
+document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click',()=>{
+  sel=b.dataset.k;document.querySelectorAll('.modes button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+}));
+
+let last=performance.now(),lastLabel='';
+function frame(now){
+  const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
+  const active=new Set();domTarget=false;
+  camEffects(dt,t,active);
+  if(ptrs.size){
+    if(sel==='domain'){domTarget=true;active.add('domain');}
+    else ptrs.forEach(p=>{effect(sel,p.x,p.y,dt,t);active.add(sel);});
+  }
+  draw(dt,t);
+  if(dots.length){ctx.fillStyle='rgba(255,255,255,.85)';for(const d of dots){ctx.beginPath();ctx.arc(d.x,d.y,3,0,6.283);ctx.fill();}}
+  const label=active.size?[...active].map(k=>NAMES[k]).join(' + '):(camOn?'Show a hand sign':'Touch and drag');
+  if(label!==lastLabel){chip.textContent=label;lastLabel=label;}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* Camera */
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('script'));document.head.appendChild(s);});}
+function stopCam(){
+  camOn=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  video.hidden=true;video.srcObject=null;handsData=[];camBtn.textContent='Start camera';
+  note.textContent='Pick an effect below and drag a finger on the screen. Start the camera to use real hand signs.';
+}
+async function startCam(){
+  camBtn.disabled=true;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
+  }catch(e){
+    note.textContent='The camera is blocked here. Touch mode still works. To use hand tracking, open this page from your own https address in your phone browser and allow the camera.';
+    camBtn.disabled=false;return;
+  }
+  video.srcObject=stream;video.hidden=false;
+  try{await video.play();}catch(e){}
+  note.textContent='Loading hand tracking...';
+  try{
+    if(!window.Hands)await loadScript(HANDS_BASE+'hands.js');
+    if(!hands){
+      hands=new window.Hands({locateFile:f=>HANDS_BASE+f});
+      hands.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.5});
+      hands.onResults(r=>{handsData=r.multiHandLandmarks||[];seen=performance.now();});
+      await hands.initialize();
+    }
+  }catch(e){
+    stopCam();note.textContent='Hand tracking could not load. It needs an internet connection. Touch mode still works.';camBtn.disabled=false;return;
+  }
+  camOn=true;camBtn.textContent='Stop camera';camBtn.disabled=false;
+  note.textContent='Open palm: blue orb. Fist: red burst. Two hands close together: purple. Two fingers up (index and middle): domain flash.';
+  pump();
+}
+let busy=false;
+async function pump(){
+  if(!camOn||!hands)return;
+  if(!busy&&video.readyState>=2){busy=true;try{await hands.send({image:video});}catch(e){}busy=false;}
+  requestAnimationFrame(pump);
+}
+camBtn.addEventListener('click',()=>{camOn?stopCam():startCam();});
+})();
+</script>
