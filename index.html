@@ -1,12 +1,12 @@
 <title>Hand signs</title>
-<meta name="claude:search" content="A phone-friendly app that turns hand signs into glowing energy effects. Use the camera to track your hands (open palm, fist, two fingers, two hands together) or drag a finger on screen. Dark full-screen canvas with blue, red and purple particle effects and a domain-style flash. Similar to anime hand-sign filter apps.">
+<meta name="claude:search" content="A phone-friendly camera app that turns hand signs into glowing energy effects. Point a finger on each hand to get a blue and a red orb on your fingertips, bring them together to charge a purple orb and fire it with a flash, lightning and cracked-glass effect. Also open palm, fist and two-finger domain flash. Dark full-screen canvas with sound.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap">
 <style>
 /* Layout: full-screen stage (camera + canvas) with a slim header and a bottom control bar floating over it. Single dark look by choice. */
 :root{
-  --bg:#07060d; --fg:#eceaf6; --mute:#9a96b5; --line:#2d2a47; --panel:rgba(14,12,28,.74);
-  --blue:#4cc3ff; --red:#ff3b4d; --purple:#b46bff;
+  --bg:#07060d; --fg:#eceaf6; --mute:#a29eba; --line:#2d2a47; --panel:rgba(14,12,28,.74);
+  --blue:#5abeff; --red:#ff4650; --purple:#be5aff;
   --display:'Chakra Petch',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif;
   color-scheme:dark;
 }
@@ -21,14 +21,16 @@ header,footer{position:absolute;left:0;right:0;z-index:2}
 header{top:0;padding-block:12px}
 footer{bottom:0;padding-block:12px}
 .in{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.tr{display:flex;align-items:center;gap:8px;min-width:0}
 h1{margin:0;font:700 20px/1.1 var(--display);letter-spacing:.06em;text-transform:uppercase}
-#chip{font:500 13px/1 var(--display);letter-spacing:.05em;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg);min-width:0}
-#note{margin:10px 0 0;max-width:46ch;font-size:13px;line-height:1.45;color:var(--mute);text-wrap:pretty}
-.bar{display:flex;gap:8px;flex-wrap:wrap}
+#chip{font:500 13px/1 var(--display);letter-spacing:.05em;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#note{margin:10px 0 0;max-width:46ch;font-size:13px;line-height:1.5;color:var(--mute);text-wrap:pretty}
+.bar{display:flex;gap:8px}
 .modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px}
-button{font:600 13px/1.1 var(--body);color:var(--fg);min-height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+button{font:600 13px/1.1 var(--body);color:var(--fg);min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
 button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+#help{min-width:44px;padding:0;border-radius:999px}
 .modes button[aria-pressed="true"]{border-color:currentColor;box-shadow:0 0 18px -4px currentColor}
 .modes [data-k=blue]{color:var(--blue)}.modes [data-k=red]{color:var(--red)}.modes [data-k=purple]{color:var(--purple)}.modes [data-k=domain]{color:var(--fg)}
 #cambtn{flex:1;background:var(--fg);color:var(--bg);border-color:var(--fg)}
@@ -39,8 +41,8 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
   <div class="shade"></div>
   <canvas id="fx"></canvas>
   <header><div class="in">
-    <div class="top"><h1>Hand signs</h1><span id="chip">Touch and drag</span></div>
-    <p id="note">Pick an effect below and drag a finger on the screen. Start the camera to use real hand signs.</p>
+    <div class="top"><h1>Hand signs</h1><div class="tr"><span id="chip">Touch and drag</span><button type="button" id="help" aria-label="Show tips">?</button></div></div>
+    <p id="note">Pick an effect below and drag a finger on the screen. Purple: hold your finger down to charge and fire. Start the camera to use real hand signs.</p>
   </div></header>
   <footer><div class="in">
     <div class="modes" role="group" aria-label="Effect">
@@ -49,57 +51,186 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
       <button type="button" data-k="purple" aria-pressed="false">Purple</button>
       <button type="button" data-k="domain" aria-pressed="false">Domain</button>
     </div>
-    <div class="bar"><button type="button" id="cambtn">Start camera</button></div>
+    <div class="bar">
+      <button type="button" id="cambtn">Start camera</button>
+      <button type="button" id="flip" hidden>Flip</button>
+      <button type="button" id="snd">Sound on</button>
+    </div>
   </div></footer>
 </div>
 
 <script>
 (()=>{
 const $=s=>document.querySelector(s);
-const cv=$('#fx'),ctx=cv.getContext('2d'),video=$('#cam'),chip=$('#chip'),note=$('#note'),camBtn=$('#cambtn');
+const cv=$('#fx'),ctx=cv.getContext('2d'),video=$('#cam'),chip=$('#chip'),note=$('#note');
+const camBtn=$('#cambtn'),flipBtn=$('#flip'),sndBtn=$('#snd'),helpBtn=$('#help');
 const HANDS_BASE='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/';
 let W=0,H=0,DPR=1;
-function resize(){DPR=Math.min(window.devicePixelRatio||1,2);W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);}
+function resize(){DPR=Math.min(window.devicePixelRatio||1,1.75);W=cv.clientWidth;H=cv.clientHeight;cv.width=Math.round(W*DPR);cv.height=Math.round(H*DPR);}
 addEventListener('resize',resize);resize();
-
-function sprite(r,g,b){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba('+r+','+g+','+b+',.85)');gr.addColorStop(1,'rgba('+r+','+g+','+b+',0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return c;}
-const SP={blue:sprite(76,195,255),red:sprite(255,59,77),purple:sprite(180,107,255),white:sprite(255,255,255)};
-const RING={blue:'76,195,255',red:'255,59,77',purple:'180,107,255'};
-const NAMES={blue:'Blue orb',red:'Red burst',purple:'Purple collision',domain:'Domain flash'};
+const unit=()=>Math.min(W,H);
 const rnd=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
+/* Sprites and colors */
+function sprite(r,g,b){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba('+r+','+g+','+b+',.85)');gr.addColorStop(1,'rgba('+r+','+g+','+b+',0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return c;}
+const SP={blue:sprite(90,190,255),red:sprite(255,70,80),purple:sprite(190,90,255),white:sprite(255,255,255)};
+const COL={blue:'90,190,255',red:'255,70,80',purple:'190,90,255'};
+const NAMES={blue:'Blue orb',red:'Red orb',purple:'Purple',domain:'Domain flash'};
+
+/* Sound */
+let ac=null,humO=null,humG=null,soundOn=true;
+function audioInit(){
+  try{
+    ac=ac||new (window.AudioContext||window.webkitAudioContext)();
+    if(ac.state==='suspended')ac.resume();
+    if(!humO){
+      humO=ac.createOscillator();humO.type='sawtooth';humO.frequency.value=60;
+      const f=ac.createBiquadFilter();f.type='lowpass';f.frequency.value=500;
+      humG=ac.createGain();humG.gain.value=0;
+      humO.connect(f);f.connect(humG);humG.connect(ac.destination);humO.start();
+    }
+  }catch(e){}
+}
+function hum(k){if(!humG)return;humG.gain.value=soundOn?k*.14:0;humO.frequency.value=55+k*160;}
+function boom(){
+  if(!ac||!soundOn)return;
+  try{
+    const n=Math.floor(ac.sampleRate*1.4),buf=ac.createBuffer(1,n,ac.sampleRate),d=buf.getChannelData(0);
+    for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
+    const s=ac.createBufferSource();s.buffer=buf;
+    const f=ac.createBiquadFilter();f.type='lowpass';
+    f.frequency.setValueAtTime(2500,ac.currentTime);f.frequency.exponentialRampToValueAtTime(90,ac.currentTime+1.2);
+    const g=ac.createGain();g.gain.value=.7;s.connect(f);f.connect(g);g.connect(ac.destination);s.start();
+    const o=ac.createOscillator();o.frequency.setValueAtTime(110,ac.currentTime);o.frequency.exponentialRampToValueAtTime(30,ac.currentTime+.8);
+    const og=ac.createGain();og.gain.setValueAtTime(.9,ac.currentTime);og.gain.exponentialRampToValueAtTime(.001,ac.currentTime+.9);
+    o.connect(og);og.connect(ac.destination);o.start();o.stop(ac.currentTime+1);
+  }catch(e){}
+}
+sndBtn.addEventListener('click',()=>{audioInit();soundOn=!soundOn;sndBtn.textContent=soundOn?'Sound on':'Sound off';});
+
+/* Particles, rings, palm effects */
 let parts=[],rings=[],cores=[];
 const tm={red:0,purple:0,dom:0};
-function spawn(k,x,y,vx,vy,life,s){if(parts.length>700)parts.shift();parts.push({k,x,y,vx,vy,life,max:life,s});}
+function spawn(k,x,y,vx,vy,life,s){if(parts.length>800)parts.shift();parts.push({k,x,y,vx,vy,life,max:life,s});}
 function ring(x,y,k,lim,v){rings.push({x,y,k,r:10,v,life:.7,max:.7,lim});}
-
 function effect(k,x,y,dt,t){
   if(k==='blue'){
-    cores.push({k:'blue',x,y,s:80+10*Math.sin(t*9)});
+    cores.push({k:'blue',x,y,s:70+10*Math.sin(t*9)});
     for(let i=0;i<3;i++){const a=rnd(0,6.283),r=rnd(50,110);spawn('blue',x+Math.cos(a)*r,y+Math.sin(a)*r,-Math.sin(a)*170-Math.cos(a)*70,Math.cos(a)*170-Math.sin(a)*70,rnd(.4,.8),rnd(10,22));}
   }else if(k==='red'){
-    cores.push({k:'red',x,y,s:60+25*Math.abs(Math.sin(t*12))});
+    cores.push({k:'red',x,y,s:55+25*Math.abs(Math.sin(t*12))});
     tm.red-=dt;
     if(tm.red<=0){tm.red=.32;ring(x,y,'red',220,520);for(let i=0;i<18;i++){const a=i/18*6.283+rnd(-.1,.1),v=rnd(220,420);spawn('red',x,y,Math.cos(a)*v,Math.sin(a)*v,rnd(.4,.8),rnd(10,20));}}
-  }else if(k==='purple'){
-    cores.push({k:'purple',x,y,s:140+16*Math.sin(t*10)});cores.push({k:'white',x,y,s:60});
-    for(let i=0;i<4;i++){const a=rnd(0,6.283),r=rnd(80,150),c=Math.random()<.5?'blue':'red';spawn(c,x+Math.cos(a)*r,y+Math.sin(a)*r,-Math.cos(a)*200-Math.sin(a)*140,-Math.sin(a)*200+Math.cos(a)*140,rnd(.4,.7),rnd(10,20));}
-    tm.purple-=dt;
-    if(tm.purple<=0){tm.purple=.5;ring(x,y,'purple',300,600);}
   }
 }
 
+/* Orbs on fingertips */
+const orbs={blue:{x:0,y:0,s:0,g:0},red:{x:0,y:0,s:0,g:0}};
+const want={blue:null,red:null};
+const merge={t:0,x:0,y:0,pull:0,k:0};
+let cool=0;
+function drawOrb(k,x,y,r,t,seed,strong){
+  if(r<1)return;
+  const c=COL[k];
+  ctx.globalAlpha=.85;ctx.drawImage(SP[k],x-r*2.4,y-r*2.4,r*4.8,r*4.8);
+  ctx.globalAlpha=1;ctx.drawImage(SP.white,x-r*.6,y-r*.6,r*1.2,r*1.2);
+  ctx.lineCap='round';
+  const n=strong?5:3,seg=6.283/n;
+  for(let j=0;j<2;j++){
+    const rad=r*(1.2+j*.4),a0=t*(j?-2.4:3.2)+seed+j;
+    ctx.lineWidth=Math.max(1.2,r*(.13-.05*j));
+    ctx.strokeStyle='rgba('+c+','+(.95-.3*j)+')';
+    for(let i=0;i<n;i++){ctx.beginPath();ctx.arc(x,y,rad,a0+i*seg,a0+i*seg+seg*.55);ctx.stroke();}
+  }
+  ctx.globalAlpha=1;
+}
+function orbStep(dt){
+  cool=Math.max(0,cool-dt);
+  for(const k of ['blue','red']){
+    const o=orbs[k],w=want[k];
+    if(w){if(o.s<.03){o.x=w.x;o.y=w.y;}const f=1-Math.exp(-dt*16);o.x+=(w.x-o.x)*f;o.y+=(w.y-o.y)*f;o.g=.2;}
+    else o.g-=dt;
+    const tg=(w||o.g>0)?1:0;
+    o.s+=(tg-o.s)*(1-Math.exp(-dt*(tg?10:7)));
+  }
+  const near=want.blue&&want.red&&cool<=0&&Math.hypot(orbs.blue.x-orbs.red.x,orbs.blue.y-orbs.red.y)<unit()*.26;
+  if(near){merge.t+=dt;merge.x=(orbs.blue.x+orbs.red.x)/2;merge.y=(orbs.blue.y+orbs.red.y)/2;}
+  else merge.t=Math.max(0,merge.t-dt*2.5);
+  merge.pull=Math.min(1,merge.t/.5);
+  merge.k=Math.min(1,merge.t/1.4);
+  hum(merge.k);
+  if(merge.t>=1.4){fire(merge.x,merge.y);merge.t=0;merge.pull=0;merge.k=0;cool=3.2;}
+  const u=unit();
+  for(const k of ['blue','red']){
+    const o=orbs[k];
+    if(o.s>.3&&merge.pull<.6){const a=rnd(0,6.283),rr=u*.07*o.s;spawn(k,o.x+Math.cos(a)*rr,o.y+Math.sin(a)*rr,-Math.sin(a)*60,Math.cos(a)*60,rnd(.3,.6),rnd(5,10));}
+  }
+  if(merge.k>.05){
+    const a=rnd(0,6.283),rr=u*(.07+.1*merge.k);
+    spawn(Math.random()<.5?'purple':'white',merge.x+Math.cos(a)*rr,merge.y+Math.sin(a)*rr,-Math.cos(a)*120-Math.sin(a)*160,-Math.sin(a)*120+Math.cos(a)*160,rnd(.3,.6),rnd(6,12));
+  }
+}
+function drawOrbs(t){
+  const u=unit();
+  for(const k of ['blue','red']){
+    const o=orbs[k];if(o.s<.02)continue;
+    const px=o.x+(merge.x-o.x)*merge.pull,py=o.y+(merge.y-o.y)*merge.pull;
+    drawOrb(k,px,py,u*.045*o.s*(1-merge.pull*.8),t,k==='blue'?0:2,false);
+  }
+  if(merge.k>.01){
+    const r=u*(.04+.13*merge.k),j=merge.k*3;
+    drawOrb('purple',merge.x+rnd(-j,j),merge.y+rnd(-j,j),r,t*1.5,1,true);
+  }
+}
+
+/* Blast: flash, lightning, cracked glass */
+const blast={t:-1,x:0,y:0,bt:0,bolts:[],cracks:[]};
+function bolt(x1,y1,x2,y2,d){
+  if(d===0)return [[x1,y1],[x2,y2]];
+  const L=Math.hypot(x2-x1,y2-y1),mx=(x1+x2)/2+rnd(-1,1)*L*.18,my=(y1+y2)/2+rnd(-1,1)*L*.18;
+  return bolt(x1,y1,mx,my,d-1).concat(bolt(mx,my,x2,y2,d-1).slice(1));
+}
+function makeCracks(x,y){
+  const out=[],n=10,u=unit();
+  for(let i=0;i<n;i++){
+    let a=i/n*6.283+rnd(-.25,.25),px=x,py=y;const pts=[[px,py]];
+    const segs=Math.floor(rnd(5,9));
+    for(let s=0;s<segs;s++){
+      a+=rnd(-.5,.5);const l=u*rnd(.06,.14);px+=Math.cos(a)*l;py+=Math.sin(a)*l;pts.push([px,py]);
+      if(Math.random()<.35){
+        let ba=a+rnd(.5,1)*(Math.random()<.5?-1:1),bx=px,by=py;const bp=[[bx,by]];
+        for(let q=0;q<3;q++){ba+=rnd(-.4,.4);bx+=Math.cos(ba)*u*.05;by+=Math.sin(ba)*u*.05;bp.push([bx,by]);}
+        out.push(bp);
+      }
+    }
+    out.push(pts);
+  }
+  return out;
+}
+function fire(x,y){
+  blast.t=0;blast.x=x;blast.y=y;blast.bt=0;blast.bolts=[];blast.cracks=makeCracks(x,y);
+  for(let i=0;i<70;i++){const a=rnd(0,6.283),v=rnd(150,700);spawn(Math.random()<.5?'purple':'white',x,y,Math.cos(a)*v,Math.sin(a)*v,rnd(.5,1.2),rnd(8,20));}
+  const far=Math.hypot(W,H);
+  ring(x,y,'purple',far,900);ring(x,y,'blue',far,650);ring(x,y,'red',far,500);
+  boom();
+  try{if(navigator.vibrate)navigator.vibrate([60,30,140]);}catch(e){}
+}
+
+/* Domain flash */
 let dom=0,domTarget=false;
+
 function draw(dt,t){
-  ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,W,H);
+  const sh=dom*4+(blast.t>=0?Math.max(0,1-blast.t/1.2)*14:0)+merge.k*2;
+  ctx.setTransform(DPR,0,0,DPR,rnd(-sh,sh)*DPR,rnd(-sh,sh)*DPR);
+  ctx.clearRect(-30,-30,W+60,H+60);
   dom+=((domTarget?1:0)-dom)*Math.min(1,dt*6);
   const cx=W/2,cy=H/2;
   if(dom>.01){
-    const j=dom*4;ctx.setTransform(DPR,0,0,DPR,rnd(-j,j)*DPR,rnd(-j,j)*DPR);
     ctx.globalCompositeOperation='source-over';
-    ctx.fillStyle='rgba(4,0,16,'+(dom*.7)+')';ctx.fillRect(-10,-10,W+20,H+20);
+    ctx.fillStyle='rgba(4,0,16,'+(dom*.7)+')';ctx.fillRect(-30,-30,W+60,H+60);
     ctx.globalCompositeOperation='lighter';
-    ctx.strokeStyle='rgba(180,107,255,'+(dom*.28)+')';ctx.lineWidth=1.5;
+    ctx.strokeStyle='rgba(190,90,255,'+(dom*.28)+')';ctx.lineWidth=1.5;
     const far=Math.hypot(W,H);
     for(let i=0;i<28;i++){const a=i/28*6.283+t*.25;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*40,cy+Math.sin(a)*40);ctx.lineTo(cx+Math.cos(a)*far,cy+Math.sin(a)*far);ctx.stroke();}
     ctx.globalAlpha=dom;const s=180+30*Math.sin(t*8);ctx.drawImage(SP.purple,cx-s,cy-s,s*2,s*2);ctx.drawImage(SP.white,cx-s/3,cy-s/3,s*.66,s*.66);ctx.globalAlpha=1;
@@ -109,9 +240,48 @@ function draw(dt,t){
   parts=parts.filter(p=>(p.life-=dt)>0);
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.985;p.vy*=.985;const a=p.life/p.max,s=p.s*(.5+a*.8);ctx.globalAlpha=a;ctx.drawImage(SP[p.k],p.x-s,p.y-s,s*2,s*2);}
   for(const c of cores){ctx.globalAlpha=.95;ctx.drawImage(SP[c.k],c.x-c.s,c.y-c.s,c.s*2,c.s*2);}
+  ctx.globalAlpha=1;
+  drawOrbs(t);
   rings=rings.filter(r=>(r.life-=dt)>0&&r.r<r.lim);
-  for(const r of rings){r.r+=r.v*dt;ctx.globalAlpha=Math.max(0,r.life/r.max);ctx.strokeStyle='rgba('+RING[r.k]+',1)';ctx.lineWidth=4;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,6.283);ctx.stroke();}
-  ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+  for(const r of rings){r.r+=r.v*dt;ctx.globalAlpha=Math.max(0,r.life/r.max);ctx.strokeStyle='rgba('+COL[r.k]+',1)';ctx.lineWidth=4;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,6.283);ctx.stroke();}
+  ctx.globalAlpha=1;
+  if(blast.t>=0){
+    blast.t+=dt;const t2=blast.t;
+    if(t2>3.2){blast.t=-1;}
+    else{
+      ctx.globalCompositeOperation='source-over';
+      ctx.fillStyle='rgba(225,190,255,'+(Math.max(0,1-t2/1.2)*.85)+')';ctx.fillRect(-30,-30,W+60,H+60);
+      ctx.fillStyle='rgba(120,40,220,'+Math.max(0,.4-t2*.16)+')';ctx.fillRect(-30,-30,W+60,H+60);
+      ctx.globalCompositeOperation='lighter';
+      if(t2<1.1){
+        blast.bt-=dt;
+        if(blast.bt<=0){
+          blast.bt=.07;blast.bolts=[];
+          for(let i=0;i<5;i++){
+            const sx=rnd(0,W),ex=Math.random()<.6?blast.x+rnd(-W/3,W/3):rnd(0,W),ey=Math.random()<.6?blast.y+rnd(-H/4,H/4):rnd(H*.3,H);
+            blast.bolts.push(bolt(sx,-10,ex,ey,4));
+          }
+        }
+        const al=Math.max(0,1-t2/1.1);
+        for(const b of blast.bolts){
+          ctx.beginPath();b.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+          ctx.lineWidth=7;ctx.strokeStyle='rgba(190,90,255,'+(al*.5)+')';ctx.stroke();
+          ctx.lineWidth=2;ctx.strokeStyle='rgba(255,235,255,'+al+')';ctx.stroke();
+        }
+      }
+      if(t2>.05){
+        const p=Math.min(1,(t2-.05)/.3),ca=t2>2.2?Math.max(0,3.2-t2):1;
+        ctx.globalCompositeOperation='source-over';ctx.lineJoin='round';
+        for(const pl of blast.cracks){
+          const n=Math.min(pl.length,Math.max(2,Math.ceil(pl.length*p)));
+          ctx.beginPath();for(let i=0;i<n;i++){const q=pl[i];i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]);}
+          ctx.lineWidth=3.5;ctx.strokeStyle='rgba(30,10,60,'+(.35*ca)+')';ctx.stroke();
+          ctx.lineWidth=1.3;ctx.strokeStyle='rgba(255,255,255,'+(.9*ca)+')';ctx.stroke();
+        }
+      }
+    }
+  }
+  ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   cores=[];
 }
 
@@ -120,87 +290,109 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 function classify(l){
   const ext=[[8,6],[12,10],[16,14],[20,18]].map(([t,p])=>dist(l[t],l[0])>dist(l[p],l[0])*1.1);
   const n=ext.filter(Boolean).length;
+  if(ext[0]&&!ext[1]&&!ext[2]&&!ext[3])return 'point';
   if(n>=3)return 'open';
   if(n===0)return 'fist';
   if(ext[0]&&ext[1]&&!ext[2]&&!ext[3])return 'two';
   return 'other';
 }
-const hist=[];
+const hist=[];let lastN=0;
 function stable(i,g){const h=hist[i]||(hist[i]=[]);h.push(g);if(h.length>4)h.shift();const c={};h.forEach(x=>c[x]=(c[x]||0)+1);return Object.keys(c).sort((a,b)=>c[b]-c[a])[0];}
-function toScr(p){const vw=video.videoWidth||640,vh=video.videoHeight||480,s=Math.max(W/vw,H/vh);return{x:(W-vw*s)/2+(1-p.x)*vw*s,y:(H-vh*s)/2+p.y*vh*s};}
+let facing='user';
+function toScr(p){const vw=video.videoWidth||640,vh=video.videoHeight||480,s=Math.max(W/vw,H/vh),px=facing==='user'?1-p.x:p.x;return{x:(W-vw*s)/2+px*vw*s,y:(H-vh*s)/2+p.y*vh*s};}
 
-let hands=null,stream=null,handsData=[],seen=0,camOn=false,twoT=0,purpleT=0,dots=[];
+let hands=null,stream=null,handsData=[],seen=0,camOn=false,twoT=0,dots=[];
 function camEffects(dt,t,active){
   dots=[];
-  if(!camOn||performance.now()-seen>400||!handsData.length){twoT=0;purpleT=0;return false;}
-  const hs=handsData.map((l,i)=>{
-    const g=stable(i,classify(l));
+  if(!camOn||performance.now()-seen>400||!handsData.length){twoT=0;return;}
+  const hs=handsData.map(l=>{
     const pts=[0,5,9,13,17].map(j=>toScr(l[j]));
-    const c={x:pts.reduce((a,p)=>a+p.x,0)/5,y:pts.reduce((a,p)=>a+p.y,0)/5};
-    [4,8,12,16,20].forEach(j=>dots.push(toScr(l[j])));
-    return{g,c};
+    return{l,c:{x:pts.reduce((a,p)=>a+p.x,0)/5,y:pts.reduce((a,p)=>a+p.y,0)/5}};
+  }).sort((a,b)=>a.c.x-b.c.x);
+  if(hs.length!==lastN){hist.length=0;lastN=hs.length;}
+  let two=false;
+  hs.forEach((h,i)=>{
+    const g=stable(i,classify(h.l));
+    [4,8,12,16,20].forEach(j=>dots.push(toScr(h.l[j])));
+    if(g==='point'){
+      const tip=toScr(h.l[8]),pip=toScr(h.l[7]);
+      let dx=tip.x-pip.x,dy=tip.y-pip.y;const m=Math.hypot(dx,dy)||1;dx/=m;dy/=m;
+      const off=unit()*.03,k=(hs.length===1||i===0)?'blue':'red';
+      want[k]={x:tip.x+dx*off,y:tip.y+dy*off};active.add(k);
+    }else if(g==='open'){effect('blue',h.c.x,h.c.y,dt,t);active.add('blue');}
+    else if(g==='fist'){effect('red',h.c.x,h.c.y,dt,t);active.add('red');}
+    else if(g==='two'){two=true;}
   });
-  let two=false,pur=false;
-  if(hs.length===2&&hs.every(h=>h.g==='open'||h.g==='fist')&&dist(hs[0].c,hs[1].c)<W*.3){
-    pur=true;purpleT+=dt;
-    effect('purple',(hs[0].c.x+hs[1].c.x)/2,(hs[0].c.y+hs[1].c.y)/2,dt,t);active.add('purple');
-  }else{
-    purpleT=0;
-    for(const h of hs){
-      if(h.g==='open'){effect('blue',h.c.x,h.c.y,dt,t);active.add('blue');}
-      else if(h.g==='fist'){effect('red',h.c.x,h.c.y,dt,t);active.add('red');}
-      else if(h.g==='two'){two=true;}
-    }
-  }
   twoT=two?twoT+dt:0;
-  if(twoT>.3||purpleT>1.2){domTarget=true;active.add('domain');}
-  return true;
+  if(twoT>.3){domTarget=true;active.add('domain');}
 }
 
 /* Touch and mouse */
 let sel='blue';const ptrs=new Map();
-cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});});
+cv.addEventListener('pointerdown',e=>{audioInit();cv.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});});
 cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.offsetX,y:e.offsetY});});
 ['pointerup','pointercancel'].forEach(n=>cv.addEventListener(n,e=>ptrs.delete(e.pointerId)));
 document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click',()=>{
   sel=b.dataset.k;document.querySelectorAll('.modes button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
 }));
 
+/* Main loop */
 let last=performance.now(),lastLabel='';
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
-  const active=new Set();domTarget=false;
+  const active=new Set();domTarget=false;want.blue=null;want.red=null;
   camEffects(dt,t,active);
   if(ptrs.size){
     if(sel==='domain'){domTarget=true;active.add('domain');}
-    else ptrs.forEach(p=>{effect(sel,p.x,p.y,dt,t);active.add(sel);});
+    else ptrs.forEach(p=>{
+      if(sel==='blue'||sel==='purple')want.blue={x:p.x,y:p.y};
+      if(sel==='red'||sel==='purple')want.red={x:p.x,y:p.y};
+      active.add(sel);
+    });
   }
+  orbStep(dt);
+  if(merge.k>.05||blast.t>=0){active.delete('blue');active.delete('red');active.add('purple');}
   draw(dt,t);
-  if(dots.length){ctx.fillStyle='rgba(255,255,255,.85)';for(const d of dots){ctx.beginPath();ctx.arc(d.x,d.y,3,0,6.283);ctx.fill();}}
-  const label=active.size?[...active].map(k=>NAMES[k]).join(' + '):(camOn?'Show a hand sign':'Touch and drag');
+  if(dots.length){ctx.fillStyle='rgba(255,255,255,.55)';for(const d of dots){ctx.beginPath();ctx.arc(d.x,d.y,2.5,0,6.283);ctx.fill();}}
+  let label=active.size?[...active].map(k=>NAMES[k]).join(' + '):(camOn?'Show a hand sign':'Touch and drag');
+  if(blast.t>=0)label='Purple blast';else if(merge.k>.05)label='Purple charging';
   if(label!==lastLabel){chip.textContent=label;lastLabel=label;}
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
+/* Tips */
+let tipTimer=0;
+function showTip(msg,autoHide){
+  note.textContent=msg;note.hidden=false;clearTimeout(tipTimer);
+  if(autoHide)tipTimer=setTimeout(()=>{note.hidden=true;},10000);
+}
+const TIP_CAM='Point one finger on each hand. Bring the two fingertips together to charge the purple orb and fire it. Two fingers up (index and middle): domain flash. Open palm: blue swirl. Fist: red burst.';
+const TIP_IDLE='Pick an effect below and drag a finger on the screen. Purple: hold your finger down to charge and fire. Start the camera to use real hand signs.';
+helpBtn.addEventListener('click',()=>{if(!note.hidden){note.hidden=true;}else showTip(camOn?TIP_CAM:TIP_IDLE,false);});
+
 /* Camera */
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('script'));document.head.appendChild(s);});}
-function stopCam(){
-  camOn=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
-  video.hidden=true;video.srcObject=null;handsData=[];camBtn.textContent='Start camera';
-  note.textContent='Pick an effect below and drag a finger on the screen. Start the camera to use real hand signs.';
-}
-async function startCam(){
-  camBtn.disabled=true;
-  try{
-    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
-  }catch(e){
-    note.textContent='The camera is blocked here. Touch mode still works. To use hand tracking, open this page from your own https address in your phone browser and allow the camera.';
-    camBtn.disabled=false;return;
-  }
+async function openStream(){
+  if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:640},height:{ideal:480}},audio:false});
+  video.style.transform=facing==='user'?'scaleX(-1)':'none';
   video.srcObject=stream;video.hidden=false;
   try{await video.play();}catch(e){}
-  note.textContent='Loading hand tracking...';
+}
+function stopCam(){
+  camOn=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null;}
+  video.hidden=true;video.srcObject=null;handsData=[];flipBtn.hidden=true;camBtn.textContent='Start camera';
+  showTip(TIP_IDLE,false);
+}
+async function startCam(){
+  camBtn.disabled=true;audioInit();
+  try{await openStream();}
+  catch(e){
+    showTip('The camera is blocked here. Touch mode still works. For hand tracking, open this page from your own https address in your phone browser and allow the camera.',false);
+    camBtn.disabled=false;return;
+  }
+  showTip('Loading hand tracking...',false);
   try{
     if(!window.Hands)await loadScript(HANDS_BASE+'hands.js');
     if(!hands){
@@ -210,10 +402,11 @@ async function startCam(){
       await hands.initialize();
     }
   }catch(e){
-    stopCam();note.textContent='Hand tracking could not load. It needs an internet connection. Touch mode still works.';camBtn.disabled=false;return;
+    stopCam();showTip('Hand tracking could not load. It needs an internet connection. Touch mode still works.',false);camBtn.disabled=false;return;
   }
-  camOn=true;camBtn.textContent='Stop camera';camBtn.disabled=false;
-  note.textContent='Open palm: blue orb. Fist: red burst. Two hands close together: purple. Two fingers up (index and middle): domain flash.';
+  camOn=true;camBtn.textContent='Stop camera';camBtn.disabled=false;flipBtn.hidden=false;
+  showTip(TIP_CAM,true);
+  try{if(navigator.wakeLock)navigator.wakeLock.request('screen').catch(()=>{});}catch(e){}
   pump();
 }
 let busy=false;
@@ -223,5 +416,9 @@ async function pump(){
   requestAnimationFrame(pump);
 }
 camBtn.addEventListener('click',()=>{camOn?stopCam():startCam();});
+flipBtn.addEventListener('click',async()=>{
+  facing=facing==='user'?'environment':'user';
+  try{await openStream();}catch(e){facing=facing==='user'?'environment':'user';}
+});
 })();
 </script>
