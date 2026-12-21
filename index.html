@@ -1,12 +1,12 @@
 <title>Hand signs</title>
-<meta name="claude:search" content="A phone-friendly camera app that turns hand signs into glowing energy effects. Point a finger on each hand to get a blue and a red orb on your fingertips, bring them together to charge a purple orb and fire it with a flash, lightning and cracked-glass effect. Also open palm, fist and two-finger domain flash. Dark full-screen canvas with sound.">
+<meta name="claude:search" content="A phone-friendly camera app that turns hand signs into glowing energy effects. Point a finger on each hand and bring the tips together for a purple blast. Other signs give an ember seed, static lightning between two fingers, a tide of rings, scarlet slashes, a quiet garden of petals, an iron gate, and a domain-style aura. Dark full-screen canvas with sound and a signs guide.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Inter:wght@400;600&display=swap">
 <style>
-/* Layout: full-screen stage (camera + canvas) with a slim header and a bottom control bar floating over it. Single dark look by choice. */
+/* Layout: full-screen stage (camera + canvas) with a slim header, a signs guide sheet, and a bottom control bar floating over it. Single dark look by choice. */
 :root{
-  --bg:#07060d; --fg:#eceaf6; --mute:#a29eba; --line:#2d2a47; --panel:rgba(14,12,28,.74);
-  --blue:#5abeff; --red:#ff4650; --purple:#be5aff;
+  --bg:#07060d; --fg:#eceaf6; --mute:#a29eba; --line:#2d2a47; --panel:rgba(14,12,28,.78);
+  --blue:#5abeff; --red:#ff4650; --purple:#be5aff; --ember:#ffb347; --fang:#5affb0; --tide:#4de0e0; --garden:#b8f5c8; --gate:#c8d0dc;
   --display:'Chakra Petch',system-ui,sans-serif; --body:'Inter',system-ui,sans-serif;
   color-scheme:dark;
 }
@@ -17,9 +17,11 @@ body{background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidde
 #cam{object-fit:cover;transform:scaleX(-1);z-index:0}
 #fx{z-index:1;touch-action:none}
 .shade{position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(to bottom,rgba(7,6,13,.7),rgba(7,6,13,0) 28%,rgba(7,6,13,0) 62%,rgba(7,6,13,.8))}
-header,footer{position:absolute;left:0;right:0;z-index:2}
+header,footer{position:absolute;left:0;right:0;z-index:3}
 header{top:0;padding-block:12px}
 footer{bottom:0;padding-block:12px}
+/* A phone in "Desktop site" mode lays the page out about 980px wide, so scale the controls up to stay readable. */
+@media (pointer:coarse) and (min-width:700px){header,footer,#guide{zoom:2.2}}
 .in{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .tr{display:flex;align-items:center;gap:8px;min-width:0}
@@ -27,13 +29,23 @@ h1{margin:0;font:700 20px/1.1 var(--display);letter-spacing:.06em;text-transform
 #chip{font:500 13px/1 var(--display);letter-spacing:.05em;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--fg);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #note{margin:10px 0 0;max-width:46ch;font-size:13px;line-height:1.5;color:var(--mute);text-wrap:pretty}
 .bar{display:flex;gap:8px}
-.modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.modes{display:flex;gap:8px;margin-bottom:8px;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;padding-bottom:2px}
+.modes::-webkit-scrollbar{display:none}
+.modes button{flex:0 0 auto;min-width:78px;scroll-snap-align:start}
 button{font:600 13px/1.1 var(--body);color:var(--fg);min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
 button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 #help{min-width:44px;padding:0;border-radius:999px}
 .modes button[aria-pressed="true"]{border-color:currentColor;box-shadow:0 0 18px -4px currentColor}
 .modes [data-k=blue]{color:var(--blue)}.modes [data-k=red]{color:var(--red)}.modes [data-k=purple]{color:var(--purple)}.modes [data-k=domain]{color:var(--fg)}
+.modes [data-k=ember]{color:var(--ember)}.modes [data-k=fang]{color:var(--fang)}.modes [data-k=tide]{color:var(--tide)}.modes [data-k=slash]{color:var(--red)}.modes [data-k=garden]{color:var(--garden)}.modes [data-k=gate]{color:var(--gate)}
 #cambtn{flex:1;background:var(--fg);color:var(--bg);border-color:var(--fg)}
+#guide{position:absolute;z-index:2;left:0;right:0;top:92px;bottom:150px;overflow-y:auto;overscroll-behavior:contain}
+#guide .sheet{margin:0 max(16px,env(safe-area-inset-left,0px));padding:6px 14px;border:1px solid var(--line);border-radius:14px;background:rgba(10,8,22,.9)}
+#guide ul{list-style:none;margin:0;padding:0}
+#guide li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:13px;line-height:1.35}
+#guide li:last-child{border-bottom:0}
+#guide .sg{color:var(--mute)}
+#guide .pw{font-weight:600}
 </style>
 
 <div id="app">
@@ -41,15 +53,33 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
   <div class="shade"></div>
   <canvas id="fx"></canvas>
   <header><div class="in">
-    <div class="top"><h1>Hand signs</h1><div class="tr"><span id="chip">Touch and drag</span><button type="button" id="help" aria-label="Show tips">?</button></div></div>
-    <p id="note">Pick an effect below and drag a finger on the screen. Purple: hold your finger down to charge and fire. Start the camera to use real hand signs.</p>
+    <div class="top"><h1>Hand signs</h1><div class="tr"><span id="chip">Touch and drag</span><button type="button" id="help" aria-label="Show the signs guide">?</button></div></div>
+    <p id="note">Pick an effect below and drag a finger on the screen. Start the camera to use real hand signs. Tap ? for every sign.</p>
   </div></header>
+  <div id="guide" hidden><div class="sheet"><ul>
+    <li><span class="sg">Point one finger on each hand, tips together, hold a second</span><span class="pw" style="color:var(--purple)">Twin star: purple orb, then a blast</span></li>
+    <li><span class="sg">Two fingers up (index and middle), hold</span><span class="pw">Hollow dome: a dark aura around your hand</span></li>
+    <li><span class="sg">Thumb and index touching, other fingers up</span><span class="pw" style="color:var(--ember)">Ember seed: a rising flame</span></li>
+    <li><span class="sg">Index and little finger up</span><span class="pw" style="color:var(--fang)">Static fang: lightning between the tips</span></li>
+    <li><span class="sg">Index, middle and ring finger up</span><span class="pw" style="color:var(--tide)">Tide veil: rippling rings</span></li>
+    <li><span class="sg">Both hands open, fingertips touching like a roof</span><span class="pw" style="color:var(--red)">Scarlet slash: red cuts across the screen</span></li>
+    <li><span class="sg">Palms pressed together</span><span class="pw" style="color:var(--garden)">Quiet garden: drifting petals</span></li>
+    <li><span class="sg">Two fists crossed in an X</span><span class="pw" style="color:var(--gate)">Iron gate: bars drop over the screen</span></li>
+    <li><span class="sg">Open palm</span><span class="pw" style="color:var(--blue)">Blue swirl</span></li>
+    <li><span class="sg">Fist</span><span class="pw" style="color:var(--red)">Red burst</span></li>
+  </ul></div></div>
   <footer><div class="in">
     <div class="modes" role="group" aria-label="Effect">
       <button type="button" data-k="blue" aria-pressed="true">Blue</button>
       <button type="button" data-k="red" aria-pressed="false">Red</button>
-      <button type="button" data-k="purple" aria-pressed="false">Purple</button>
-      <button type="button" data-k="domain" aria-pressed="false">Domain</button>
+      <button type="button" data-k="purple" aria-pressed="false">Twin star</button>
+      <button type="button" data-k="domain" aria-pressed="false">Dome</button>
+      <button type="button" data-k="ember" aria-pressed="false">Ember</button>
+      <button type="button" data-k="fang" aria-pressed="false">Fang</button>
+      <button type="button" data-k="tide" aria-pressed="false">Tide</button>
+      <button type="button" data-k="slash" aria-pressed="false">Slash</button>
+      <button type="button" data-k="garden" aria-pressed="false">Garden</button>
+      <button type="button" data-k="gate" aria-pressed="false">Gate</button>
     </div>
     <div class="bar">
       <button type="button" id="cambtn">Start camera</button>
@@ -62,7 +92,7 @@ button:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 <script>
 (()=>{
 const $=s=>document.querySelector(s);
-const cv=$('#fx'),ctx=cv.getContext('2d'),video=$('#cam'),chip=$('#chip'),note=$('#note');
+const cv=$('#fx'),ctx=cv.getContext('2d'),video=$('#cam'),chip=$('#chip'),note=$('#note'),guide=$('#guide');
 const camBtn=$('#cambtn'),flipBtn=$('#flip'),sndBtn=$('#snd'),helpBtn=$('#help');
 const HANDS_BASE='https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/';
 let W=0,H=0,DPR=1;
@@ -70,13 +100,12 @@ function resize(){DPR=Math.min(window.devicePixelRatio||1,1.75);W=cv.clientWidth
 addEventListener('resize',resize);resize();
 const unit=()=>Math.min(W,H);
 const rnd=(a,b)=>a+Math.random()*(b-a);
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 
 /* Sprites and colors */
-function sprite(r,g,b){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');const gr=x.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,'rgba('+r+','+g+','+b+',.85)');gr.addColorStop(1,'rgba('+r+','+g+','+b+',0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return c;}
-const SP={blue:sprite(90,190,255),red:sprite(255,70,80),purple:sprite(190,90,255),white:sprite(255,255,255)};
-const COL={blue:'90,190,255',red:'255,70,80',purple:'190,90,255'};
-const NAMES={blue:'Blue orb',red:'Red orb',purple:'Purple',domain:'Domain flash'};
+function sprite(r,g,b){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');const gr=x.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.22,'rgba('+r+','+g+','+b+',.9)');gr.addColorStop(.55,'rgba('+r+','+g+','+b+',.28)');gr.addColorStop(1,'rgba('+r+','+g+','+b+',0)');x.fillStyle=gr;x.fillRect(0,0,128,128);return c;}
+const SP={blue:sprite(90,190,255),red:sprite(255,70,80),purple:sprite(190,90,255),white:sprite(255,255,255),gold:sprite(255,175,60),green:sprite(90,255,170),teal:sprite(70,225,225)};
+const COL={blue:'90,190,255',red:'255,70,80',purple:'190,90,255',gold:'255,175,60',green:'90,255,170',teal:'70,225,225'};
+const NAMES={blue:'Blue swirl',red:'Red burst',purple:'Twin star',domain:'Hollow dome',ember:'Ember seed',fang:'Static fang',tide:'Tide veil',slash:'Scarlet slash',garden:'Quiet garden',gate:'Iron gate'};
 
 /* Sound */
 let ac=null,humO=null,humG=null,soundOn=true;
@@ -93,6 +122,16 @@ function audioInit(){
   }catch(e){}
 }
 function hum(k){if(!humG)return;humG.gain.value=soundOn?k*.14:0;humO.frequency.value=55+k*160;}
+function blip(f,type,dur,vol){
+  if(!ac||!soundOn)return;
+  try{
+    const o=ac.createOscillator(),g=ac.createGain();o.type=type;
+    o.frequency.setValueAtTime(f,ac.currentTime);o.frequency.exponentialRampToValueAtTime(f*1.8,ac.currentTime+dur);
+    g.gain.setValueAtTime(vol,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);
+    o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur);
+  }catch(e){}
+}
+const BLIP={ember:[330,'triangle',.35],fang:[520,'sawtooth',.25],tide:[260,'sine',.5],slash:[700,'square',.18],garden:[440,'sine',.6],gate:[110,'sawtooth',.5]};
 function boom(){
   if(!ac||!soundOn)return;
   try{
@@ -112,7 +151,7 @@ sndBtn.addEventListener('click',()=>{audioInit();soundOn=!soundOn;sndBtn.textCon
 /* Particles, rings, palm effects */
 let parts=[],rings=[],cores=[];
 const tm={red:0,purple:0,dom:0};
-function spawn(k,x,y,vx,vy,life,s){if(parts.length>800)parts.shift();parts.push({k,x,y,vx,vy,life,max:life,s});}
+function spawn(k,x,y,vx,vy,life,s){if(parts.length>900)parts.shift();parts.push({k,x,y,vx,vy,life,max:life,s});}
 function ring(x,y,k,lim,v){rings.push({x,y,k,r:10,v,life:.7,max:.7,lim});}
 function effect(k,x,y,dt,t){
   if(k==='blue'){
@@ -133,15 +172,20 @@ let cool=0;
 function drawOrb(k,x,y,r,t,seed,strong){
   if(r<1)return;
   const c=COL[k];
-  ctx.globalAlpha=.85;ctx.drawImage(SP[k],x-r*2.4,y-r*2.4,r*4.8,r*4.8);
-  ctx.globalAlpha=1;ctx.drawImage(SP.white,x-r*.6,y-r*.6,r*1.2,r*1.2);
+  ctx.globalAlpha=.5;ctx.drawImage(SP[k],x-r*4.2,y-r*4.2,r*8.4,r*8.4);
+  ctx.globalAlpha=.95;ctx.drawImage(SP[k],x-r*2.3,y-r*2.3,r*4.6,r*4.6);
+  ctx.globalAlpha=1;ctx.drawImage(SP.white,x-r*.8,y-r*.8,r*1.6,r*1.6);
   ctx.lineCap='round';
   const n=strong?5:3,seg=6.283/n;
   for(let j=0;j<2;j++){
-    const rad=r*(1.2+j*.4),a0=t*(j?-2.4:3.2)+seed+j;
-    ctx.lineWidth=Math.max(1.2,r*(.13-.05*j));
+    const rad=r*(1.25+j*.45),a0=t*(j?-2.4:3.2)+seed+j;
+    ctx.lineWidth=Math.max(1.5,r*(.16-.06*j));
     ctx.strokeStyle='rgba('+c+','+(.95-.3*j)+')';
     for(let i=0;i<n;i++){ctx.beginPath();ctx.arc(x,y,rad,a0+i*seg,a0+i*seg+seg*.55);ctx.stroke();}
+  }
+  for(let i=0;i<3;i++){
+    const a=t*4+seed+i*2.094,sx=x+Math.cos(a)*r*1.95,sy=y+Math.sin(a)*r*1.95;
+    ctx.drawImage(SP.white,sx-r*.2,sy-r*.2,r*.4,r*.4);
   }
   ctx.globalAlpha=1;
 }
@@ -149,25 +193,26 @@ function orbStep(dt){
   cool=Math.max(0,cool-dt);
   for(const k of ['blue','red']){
     const o=orbs[k],w=want[k];
-    if(w){if(o.s<.03){o.x=w.x;o.y=w.y;}const f=1-Math.exp(-dt*16);o.x+=(w.x-o.x)*f;o.y+=(w.y-o.y)*f;o.g=.2;}
+    if(w){if(o.s<.03){o.x=w.x;o.y=w.y;}const f=1-Math.exp(-dt*34);o.x+=(w.x-o.x)*f;o.y+=(w.y-o.y)*f;o.g=.08;}
     else o.g-=dt;
-    const tg=(w||o.g>0)?1:0;
-    o.s+=(tg-o.s)*(1-Math.exp(-dt*(tg?10:7)));
+    const live=w||o.g>0;
+    o.s+=((live?1:0)-o.s)*(1-Math.exp(-dt*(live?14:16)));
+    if(!live&&o.s<.03)o.s=0;
   }
-  const near=want.blue&&want.red&&cool<=0&&Math.hypot(orbs.blue.x-orbs.red.x,orbs.blue.y-orbs.red.y)<unit()*.26;
+  const near=want.blue&&want.red&&cool<=0&&Math.hypot(orbs.blue.x-orbs.red.x,orbs.blue.y-orbs.red.y)<unit()*.3;
   if(near){merge.t+=dt;merge.x=(orbs.blue.x+orbs.red.x)/2;merge.y=(orbs.blue.y+orbs.red.y)/2;}
   else merge.t=Math.max(0,merge.t-dt*2.5);
   merge.pull=Math.min(1,merge.t/.5);
-  merge.k=Math.min(1,merge.t/1.4);
+  merge.k=Math.min(1,merge.t/1.2);
   hum(merge.k);
-  if(merge.t>=1.4){fire(merge.x,merge.y);merge.t=0;merge.pull=0;merge.k=0;cool=3.2;}
+  if(merge.t>=1.2){fire(merge.x,merge.y);merge.t=0;merge.pull=0;merge.k=0;cool=3.2;}
   const u=unit();
   for(const k of ['blue','red']){
     const o=orbs[k];
-    if(o.s>.3&&merge.pull<.6){const a=rnd(0,6.283),rr=u*.07*o.s;spawn(k,o.x+Math.cos(a)*rr,o.y+Math.sin(a)*rr,-Math.sin(a)*60,Math.cos(a)*60,rnd(.3,.6),rnd(5,10));}
+    if(o.s>.3&&merge.pull<.6){const a=rnd(0,6.283),rr=u*.09*o.s;spawn(k,o.x+Math.cos(a)*rr,o.y+Math.sin(a)*rr,-Math.sin(a)*60,Math.cos(a)*60,rnd(.3,.6),rnd(6,12));}
   }
   if(merge.k>.05){
-    const a=rnd(0,6.283),rr=u*(.07+.1*merge.k);
+    const a=rnd(0,6.283),rr=u*(.09+.12*merge.k);
     spawn(Math.random()<.5?'purple':'white',merge.x+Math.cos(a)*rr,merge.y+Math.sin(a)*rr,-Math.cos(a)*120-Math.sin(a)*160,-Math.sin(a)*120+Math.cos(a)*160,rnd(.3,.6),rnd(6,12));
   }
 }
@@ -176,10 +221,10 @@ function drawOrbs(t){
   for(const k of ['blue','red']){
     const o=orbs[k];if(o.s<.02)continue;
     const px=o.x+(merge.x-o.x)*merge.pull,py=o.y+(merge.y-o.y)*merge.pull;
-    drawOrb(k,px,py,u*.045*o.s*(1-merge.pull*.8),t,k==='blue'?0:2,false);
+    drawOrb(k,px,py,u*.06*o.s*(1-merge.pull*.8),t,k==='blue'?0:2,false);
   }
   if(merge.k>.01){
-    const r=u*(.04+.13*merge.k),j=merge.k*3;
+    const r=u*(.05+.16*merge.k),j=merge.k*3;
     drawOrb('purple',merge.x+rnd(-j,j),merge.y+rnd(-j,j),r,t*1.5,1,true);
   }
 }
@@ -217,31 +262,172 @@ function fire(x,y){
   try{if(navigator.vibrate)navigator.vibrate([60,30,140]);}catch(e){}
 }
 
-/* Domain flash */
-let dom=0,domTarget=false;
+/* Sign powers: each has its own animation. Position and strength ease in and out. */
+const PW={};
+['ember','fang','tide','slash','garden','gate'].forEach(k=>{PW[k]={s:0,want:false,was:false,x:0,y:0,x2:0,y2:0,tx:0,ty:0,tx2:0,ty2:0,tm:0};});
+const slashes=[];
+function setPower(k,x,y,x2,y2){const p=PW[k];p.want=true;p.tx=x;p.ty=y;p.tx2=x2===undefined?x:x2;p.ty2=y2===undefined?y:y2;}
+function powerStep(dt){
+  const u=unit();
+  for(const k in PW){
+    const p=PW[k];
+    if(p.want){
+      if(p.s<.04){p.x=p.tx;p.y=p.ty;p.x2=p.tx2;p.y2=p.ty2;}
+      const f=1-Math.exp(-dt*22);
+      p.x+=(p.tx-p.x)*f;p.y+=(p.ty-p.y)*f;p.x2+=(p.tx2-p.x2)*f;p.y2+=(p.ty2-p.y2)*f;
+      p.s+=(1-p.s)*(1-Math.exp(-dt*9));
+      if(!p.was&&BLIP[k]){const b=BLIP[k];blip(b[0],b[1],b[2],.18);}
+    }else{
+      p.s+=(0-p.s)*(1-Math.exp(-dt*7));
+      if(p.s<.02)p.s=0;
+    }
+    p.was=p.want;
+    const s=p.s;if(s<.1)continue;
+    if(k==='ember'){
+      for(let i=0;i<2;i++)spawn('gold',p.x+rnd(-1,1)*u*.03*s,p.y,rnd(-30,30),rnd(-300,-130),rnd(.5,1),rnd(6,14));
+      if(Math.random()<.3)spawn('white',p.x+rnd(-1,1)*u*.02,p.y-u*.02,rnd(-20,20),rnd(-380,-200),rnd(.3,.6),rnd(3,6));
+    }else if(k==='fang'){
+      for(let i=0;i<2;i++){const a=Math.random()<.5?{x:p.x,y:p.y}:{x:p.x2,y:p.y2},d=rnd(0,6.283);spawn('green',a.x,a.y,Math.cos(d)*rnd(80,260),Math.sin(d)*rnd(80,260),rnd(.15,.4),rnd(4,9));}
+    }else if(k==='garden'){
+      for(let i=0;i<2;i++){const a=rnd(0,6.283),r=u*rnd(.06,.26);spawn(Math.random()<.5?'green':'white',p.x+Math.cos(a)*r,p.y+Math.sin(a)*r,rnd(-25,25),rnd(-90,-30),rnd(1.2,2.2),rnd(7,13));}
+    }else if(k==='slash'){
+      p.tm-=dt;
+      if(p.tm<=0){
+        p.tm=.14;
+        for(let i=0;i<2;i++){
+          const ang=-.6+rnd(-.9,.9)+(Math.random()<.5?0:1.57);
+          slashes.push({x:p.x+rnd(-1,1)*u*.18,y:p.y+rnd(-1,1)*u*.18,a:ang,len:u*rnd(.5,1.1),age:0,life:.4});
+        }
+      }
+    }
+  }
+}
+function drawPowers(t){
+  const u=unit();
+  let p=PW.ember;
+  if(p.s>.02){
+    const s=p.s,R=u*.05*s*(1+.12*Math.sin(t*16));
+    ctx.globalAlpha=.5*s;ctx.drawImage(SP.gold,p.x-R*4,p.y-R*4-R,R*8,R*8);
+    ctx.globalAlpha=s;ctx.drawImage(SP.gold,p.x-R*2,p.y-R*2-R*.6,R*4,R*4);
+    ctx.drawImage(SP.white,p.x-R*.7,p.y-R*.7-R*.3,R*1.4,R*1.4);
+    ctx.globalAlpha=1;
+  }
+  p=PW.fang;
+  if(p.s>.02){
+    const s=p.s,L=Math.hypot(p.x2-p.x,p.y2-p.y);
+    ctx.lineCap='round';ctx.lineJoin='round';
+    for(let pass=0;pass<2;pass++){
+      const pts=bolt(p.x,p.y,p.x2,p.y2,3);
+      ctx.beginPath();pts.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));
+      ctx.lineWidth=pass?2:7;ctx.strokeStyle=pass?'rgba(240,255,248,'+s+')':'rgba(90,255,170,'+(.4*s)+')';ctx.stroke();
+    }
+    for(let i=0;i<2;i++){
+      const f=Math.random(),sx=p.x+(p.x2-p.x)*f,sy=p.y+(p.y2-p.y)*f,a=rnd(0,6.283),l=Math.max(L*.5,u*.08);
+      const pts=bolt(sx,sy,sx+Math.cos(a)*l,sy+Math.sin(a)*l,2);
+      ctx.beginPath();pts.forEach((q,j)=>j?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));
+      ctx.lineWidth=1.5;ctx.strokeStyle='rgba(170,255,215,'+(.8*s)+')';ctx.stroke();
+    }
+    const r=u*.05*s;ctx.globalAlpha=s;
+    ctx.drawImage(SP.green,p.x-r,p.y-r,r*2,r*2);ctx.drawImage(SP.green,p.x2-r,p.y2-r,r*2,r*2);ctx.globalAlpha=1;
+  }
+  p=PW.tide;
+  if(p.s>.02){
+    const s=p.s;ctx.lineWidth=3;
+    for(let i=0;i<3;i++){
+      const ph=(t*.7+i/3)%1,r=u*(.05+.27*ph);
+      ctx.strokeStyle='rgba('+COL.teal+','+((1-ph)*.9*s)+')';
+      ctx.beginPath();ctx.ellipse(p.x,p.y,r,r*(.82+.1*Math.sin(t*3+i)),0,0,6.283);ctx.stroke();
+    }
+    ctx.globalAlpha=.35*s;const g=u*.22;ctx.drawImage(SP.teal,p.x-g,p.y-g,g*2,g*2);ctx.globalAlpha=s;
+    for(let i=0;i<8;i++){const a=t*2.2+i*.785,rr=u*(.11+.015*Math.sin(t*3+i)),d=u*.03;ctx.drawImage(SP.teal,p.x+Math.cos(a)*rr-d,p.y+Math.sin(a)*rr-d,d*2,d*2);}
+    ctx.globalAlpha=1;
+  }
+  p=PW.garden;
+  if(p.s>.02){
+    const s=p.s,R=u*(.2+.1*s);
+    const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,R);
+    g.addColorStop(0,'rgba(190,255,215,'+(.3*s)+')');g.addColorStop(1,'rgba(120,255,190,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(p.x,p.y,R,0,6.283);ctx.fill();
+    ctx.lineWidth=2;ctx.strokeStyle='rgba(200,255,220,'+(.5*s)+')';
+    ctx.beginPath();ctx.arc(p.x,p.y,R*(.55+.05*Math.sin(t*2)),0,6.283);ctx.stroke();
+  }
+  p=PW.slash;
+  if(p.s>.02){ctx.globalCompositeOperation='source-over';ctx.fillStyle='rgba(160,10,30,'+(.14*p.s)+')';ctx.fillRect(-30,-30,W+60,H+60);ctx.globalCompositeOperation='lighter';}
+  for(let i=slashes.length-1;i>=0;i--){
+    const q=slashes[i];q.age+=.016;
+    if(q.age>q.life){slashes.splice(i,1);continue;}
+  }
+  for(const q of slashes){
+    const pr=Math.min(1,q.age/.07),al=1-q.age/q.life,dx=Math.cos(q.a),dy=Math.sin(q.a);
+    const x1=q.x-dx*q.len/2,y1=q.y-dy*q.len/2,x2=x1+dx*q.len*pr,y2=y1+dy*q.len*pr;
+    ctx.lineCap='round';
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.lineWidth=9;ctx.strokeStyle='rgba(255,50,70,'+(.5*al)+')';ctx.stroke();
+    ctx.lineWidth=2;ctx.strokeStyle='rgba(255,235,235,'+al+')';ctx.stroke();
+  }
+  p=PW.gate;
+  if(p.s>.02){
+    const s=p.s,n=9,len=H*Math.min(1,s*1.15);
+    ctx.globalCompositeOperation='source-over';ctx.lineCap='butt';
+    for(let i=0;i<n;i++){
+      const x=(i+.5)*W/n;
+      ctx.beginPath();ctx.moveTo(x,-10);ctx.lineTo(x,len);
+      ctx.lineWidth=11;ctx.strokeStyle='rgba(10,12,20,'+(.55*s)+')';ctx.stroke();
+      ctx.lineWidth=5;ctx.strokeStyle='rgba(200,210,225,'+(.92*s)+')';ctx.stroke();
+      ctx.beginPath();ctx.moveTo(x-1.5,-10);ctx.lineTo(x-1.5,len);
+      ctx.lineWidth=1.5;ctx.strokeStyle='rgba(255,255,255,'+(.55*s)+')';ctx.stroke();
+    }
+    [.33,.66].forEach(f=>{
+      const y=H*f;if(y>len)return;
+      ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);
+      ctx.lineWidth=12;ctx.strokeStyle='rgba(10,12,20,'+(.5*s)+')';ctx.stroke();
+      ctx.lineWidth=6;ctx.strokeStyle='rgba(185,195,212,'+(.9*s)+')';ctx.stroke();
+    });
+    ctx.globalCompositeOperation='lighter';
+  }
+}
+
+/* Domain aura: grows around the hand, follows it, keeps the camera visible */
+let dom=0,domTarget=false,domInit=false,chargeP=0;
+let domWant={x:0,y:0},domPos={x:0,y:0};
 
 function draw(dt,t){
-  const sh=dom*4+(blast.t>=0?Math.max(0,1-blast.t/1.2)*14:0)+merge.k*2;
+  const sh=dom*2+(blast.t>=0?Math.max(0,1-blast.t/1.2)*14:0)+merge.k*2+PW.gate.s*3;
   ctx.setTransform(DPR,0,0,DPR,rnd(-sh,sh)*DPR,rnd(-sh,sh)*DPR);
   ctx.clearRect(-30,-30,W+60,H+60);
-  dom+=((domTarget?1:0)-dom)*Math.min(1,dt*6);
-  const cx=W/2,cy=H/2;
+  dom+=((domTarget?1:0)-dom)*Math.min(1,dt*5);
+  const u=unit();
   if(dom>.01){
+    const px=domPos.x,py=domPos.y,R=u*(.18+.8*dom),far=Math.hypot(W,H);
     ctx.globalCompositeOperation='source-over';
-    ctx.fillStyle='rgba(4,0,16,'+(dom*.7)+')';ctx.fillRect(-30,-30,W+60,H+60);
+    ctx.fillStyle='rgba(6,0,22,'+(dom*.38)+')';ctx.fillRect(-30,-30,W+60,H+60);
     ctx.globalCompositeOperation='lighter';
-    ctx.strokeStyle='rgba(190,90,255,'+(dom*.28)+')';ctx.lineWidth=1.5;
-    const far=Math.hypot(W,H);
-    for(let i=0;i<28;i++){const a=i/28*6.283+t*.25;ctx.beginPath();ctx.moveTo(cx+Math.cos(a)*40,cy+Math.sin(a)*40);ctx.lineTo(cx+Math.cos(a)*far,cy+Math.sin(a)*far);ctx.stroke();}
-    ctx.globalAlpha=dom;const s=180+30*Math.sin(t*8);ctx.drawImage(SP.purple,cx-s,cy-s,s*2,s*2);ctx.drawImage(SP.white,cx-s/3,cy-s/3,s*.66,s*.66);ctx.globalAlpha=1;
-    tm.dom-=dt;if(domTarget&&tm.dom<=0){tm.dom=.35;ring(cx,cy,'purple',far,720);}
+    const g=ctx.createRadialGradient(px,py,0,px,py,R);
+    g.addColorStop(0,'rgba(150,60,240,'+(.55*dom)+')');g.addColorStop(.6,'rgba(110,30,200,'+(.25*dom)+')');g.addColorStop(1,'rgba(110,30,200,0)');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(px,py,R,0,6.283);ctx.fill();
+    ctx.strokeStyle='rgba(190,90,255,'+(dom*.3)+')';ctx.lineWidth=1.5;
+    for(let i=0;i<28;i++){const a=i/28*6.283+t*.25;ctx.beginPath();ctx.moveTo(px+Math.cos(a)*u*.08,py+Math.sin(a)*u*.08);ctx.lineTo(px+Math.cos(a)*far,py+Math.sin(a)*far);ctx.stroke();}
+    ctx.lineWidth=3;
+    for(let j=0;j<3;j++){
+      ctx.setLineDash([u*.04,u*.05]);ctx.lineDashOffset=t*(j%2?-1:1)*u*.3;
+      ctx.strokeStyle='rgba(220,150,255,'+(dom*(.75-.15*j))+')';
+      ctx.beginPath();ctx.arc(px,py,R*(.4+.22*j),0,6.283);ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    ctx.globalAlpha=dom;const s=u*(.11+.015*Math.sin(t*8));
+    ctx.drawImage(SP.purple,px-s*2,py-s*2,s*4,s*4);ctx.drawImage(SP.white,px-s*.7,py-s*.7,s*1.4,s*1.4);ctx.globalAlpha=1;
+    tm.dom-=dt;if(domTarget&&tm.dom<=0){tm.dom=.45;ring(px,py,'purple',far,u*1.2);}
   }
   ctx.globalCompositeOperation='lighter';
   parts=parts.filter(p=>(p.life-=dt)>0);
   for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.985;p.vy*=.985;const a=p.life/p.max,s=p.s*(.5+a*.8);ctx.globalAlpha=a;ctx.drawImage(SP[p.k],p.x-s,p.y-s,s*2,s*2);}
   for(const c of cores){ctx.globalAlpha=.95;ctx.drawImage(SP[c.k],c.x-c.s,c.y-c.s,c.s*2,c.s*2);}
   ctx.globalAlpha=1;
+  drawPowers(t);
   drawOrbs(t);
+  if(chargeP>.02&&dom<.3){
+    ctx.lineCap='round';ctx.lineWidth=5;ctx.strokeStyle='rgba(200,120,255,.9)';
+    ctx.beginPath();ctx.arc(domWant.x,domWant.y,u*.13,-1.5708,-1.5708+6.283*chargeP);ctx.stroke();
+  }
   rings=rings.filter(r=>(r.life-=dt)>0&&r.r<r.lim);
   for(const r of rings){r.r+=r.v*dt;ctx.globalAlpha=Math.max(0,r.life/r.max);ctx.strokeStyle='rgba('+COL[r.k]+',1)';ctx.lineWidth=4;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,6.283);ctx.stroke();}
   ctx.globalAlpha=1;
@@ -286,45 +472,95 @@ function draw(dt,t){
 }
 
 /* Hand tracking */
-const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+let VW=640,VH=480;
+const d2=(a,b)=>Math.hypot((a.x-b.x)*VW,(a.y-b.y)*VH);
 function classify(l){
-  const ext=[[8,6],[12,10],[16,14],[20,18]].map(([t,p])=>dist(l[t],l[0])>dist(l[p],l[0])*1.1);
-  const n=ext.filter(Boolean).length;
-  if(ext[0]&&!ext[1]&&!ext[2]&&!ext[3])return 'point';
-  if(n>=3)return 'open';
-  if(n===0)return 'fist';
-  if(ext[0]&&ext[1]&&!ext[2]&&!ext[3])return 'two';
+  const w=l[0];
+  const r=[[8,5],[12,9],[16,13],[20,17]].map(([t,m])=>d2(l[t],w)/(d2(l[m],w)||1));
+  const e=r.map(v=>v>1.55),c=r.map(v=>v<1.25);
+  const ne=e.filter(Boolean).length;
+  const pinchD=d2(l[4],l[8])/(d2(l[0],l[9])||1);
+  if(pinchD<.3&&e[1]&&e[2])return 'pinch';
+  if(e[0]&&c[1]&&c[2]&&c[3])return 'point';
+  if(e[0]&&e[1]&&c[2]&&c[3])return 'two';
+  if(e[0]&&e[3]&&c[1]&&c[2])return 'horns';
+  if(e[0]&&e[1]&&e[2]&&c[3])return 'three';
+  if(ne>=3)return 'open';
+  if(c[0]&&c[1]&&c[2]&&c[3])return 'fist';
   return 'other';
 }
+/* A sign only changes after it shows in 4 of the last 6 frames; in-between poses keep the last sign. */
 const hist=[];let lastN=0;
-function stable(i,g){const h=hist[i]||(hist[i]=[]);h.push(g);if(h.length>4)h.shift();const c={};h.forEach(x=>c[x]=(c[x]||0)+1);return Object.keys(c).sort((a,b)=>c[b]-c[a])[0];}
+function stable(i,g){
+  const h=hist[i]||(hist[i]={q:[],cur:'other'});
+  h.q.push(g);if(h.q.length>6)h.q.shift();
+  const cnt={};h.q.forEach(x=>cnt[x]=(cnt[x]||0)+1);
+  for(const k in cnt){if(k!=='other'&&cnt[k]>=4)h.cur=k;}
+  if((cnt.other||0)>=5)h.cur='other';
+  return h.cur;
+}
 let facing='user';
 function toScr(p){const vw=video.videoWidth||640,vh=video.videoHeight||480,s=Math.max(W/vw,H/vh),px=facing==='user'?1-p.x:p.x;return{x:(W-vw*s)/2+px*vw*s,y:(H-vh*s)/2+p.y*vh*s};}
+const sdist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 
-let hands=null,stream=null,handsData=[],seen=0,camOn=false,twoT=0,dots=[];
+let hands=null,stream=null,handsData=[],seen=0,camOn=false,twoT=0,domOn=false,dots=[];
+const hold={name:null,t:0};
 function camEffects(dt,t,active){
-  dots=[];
-  if(!camOn||performance.now()-seen>400||!handsData.length){twoT=0;return;}
-  const hs=handsData.map(l=>{
-    const pts=[0,5,9,13,17].map(j=>toScr(l[j]));
-    return{l,c:{x:pts.reduce((a,p)=>a+p.x,0)/5,y:pts.reduce((a,p)=>a+p.y,0)/5}};
+  dots=[];chargeP=0;
+  VW=video.videoWidth||640;VH=video.videoHeight||480;
+  if(!camOn||performance.now()-seen>400||!handsData.length){twoT=0;domOn=false;hist.length=0;lastN=0;hold.name=null;return;}
+  const hs=handsData.filter(h=>d2(h.l[0],h.l[9])>VH*.05).map(h=>{
+    const pts=[0,5,9,13,17].map(j=>toScr(h.l[j]));
+    return{l:h.l,c:{x:pts.reduce((a,p)=>a+p.x,0)/5,y:pts.reduce((a,p)=>a+p.y,0)/5}};
   }).sort((a,b)=>a.c.x-b.c.x);
-  if(hs.length!==lastN){hist.length=0;lastN=hs.length;}
+  if(!hs.length){twoT=0;domOn=false;hold.name=null;return;}
+  if(hs.length!==lastN){hist.length=0;lastN=hs.length;hold.name=null;}
+  const gs=hs.map((h,i)=>stable(i,classify(h.l)));
+  hs.forEach(h=>[4,8,12,16,20].forEach(j=>dots.push(toScr(h.l[j]))));
+
+  /* Two-hand signs: roof, prayer, crossed fists. Held for 0.3 seconds so passing hands do not trigger them. */
+  let sign=null,sx=0,sy=0;
+  if(hs.length===2){
+    const A=hs[0],B=hs[1];
+    const ps=(sdist(toScr(A.l[0]),toScr(A.l[9]))+sdist(toScr(B.l[0]),toScr(B.l[9])))/2||1;
+    const tipD=sdist(toScr(A.l[8]),toScr(B.l[8])),wristD=sdist(toScr(A.l[0]),toScr(B.l[0])),cenD=sdist(A.c,B.c);
+    if(gs[0]==='open'&&gs[1]==='open'&&tipD<ps*.5){
+      if(wristD>ps*1.4)sign='slash';else if(wristD<ps*1.0)sign='garden';
+    }else if(gs[0]==='fist'&&gs[1]==='fist'&&cenD<ps*1.3)sign='gate';
+    if(sign){sx=(A.c.x+B.c.x)/2;sy=(A.c.y+B.c.y)/2;}
+  }
+  if(sign){
+    if(hold.name===sign)hold.t+=dt;else{hold.name=sign;hold.t=0;}
+  }else{hold.name=null;hold.t=0;}
+  const twoHandOn=sign&&hold.t>.3;
+  if(twoHandOn){
+    setPower(sign,sx,sy);active.add(sign);
+    twoT=0;domOn=false;
+    return;
+  }
+
   let two=false;
   hs.forEach((h,i)=>{
-    const g=stable(i,classify(h.l));
-    [4,8,12,16,20].forEach(j=>dots.push(toScr(h.l[j])));
+    const g=gs[i];
     if(g==='point'){
       const tip=toScr(h.l[8]),pip=toScr(h.l[7]);
       let dx=tip.x-pip.x,dy=tip.y-pip.y;const m=Math.hypot(dx,dy)||1;dx/=m;dy/=m;
-      const off=unit()*.03,k=(hs.length===1||i===0)?'blue':'red';
+      const off=unit()*.02,k=(hs.length===1||i===0)?'blue':'red';
       want[k]={x:tip.x+dx*off,y:tip.y+dy*off};active.add(k);
     }else if(g==='open'){effect('blue',h.c.x,h.c.y,dt,t);active.add('blue');}
     else if(g==='fist'){effect('red',h.c.x,h.c.y,dt,t);active.add('red');}
-    else if(g==='two'){two=true;}
+    else if(g==='pinch'){const a=toScr(h.l[4]),b=toScr(h.l[8]);setPower('ember',(a.x+b.x)/2,(a.y+b.y)/2);active.add('ember');}
+    else if(g==='horns'){const a=toScr(h.l[8]),b=toScr(h.l[20]);setPower('fang',a.x,a.y,b.x,b.y);active.add('fang');}
+    else if(g==='three'){setPower('tide',h.c.x,h.c.y);active.add('tide');}
+    else if(g==='two'){
+      two=true;const a=toScr(h.l[8]),b=toScr(h.l[12]);
+      domWant={x:(a.x+b.x)/2,y:(a.y+b.y)/2-unit()*.03};
+    }
   });
-  twoT=two?twoT+dt:0;
-  if(twoT>.3){domTarget=true;active.add('domain');}
+  twoT=two?twoT+dt:Math.max(0,twoT-dt*3);
+  chargeP=Math.min(1,twoT/.7);
+  if(twoT>=.7)domOn=true;else if(twoT<.35)domOn=false;
+  if(domOn){domTarget=true;active.add('domain');}
 }
 
 /* Touch and mouse */
@@ -335,41 +571,54 @@ cv.addEventListener('pointermove',e=>{if(ptrs.has(e.pointerId))ptrs.set(e.pointe
 document.querySelectorAll('.modes button').forEach(b=>b.addEventListener('click',()=>{
   sel=b.dataset.k;document.querySelectorAll('.modes button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
 }));
+function touchEffects(active){
+  if(!ptrs.size)return;
+  const list=[...ptrs.values()],p0=list[0],u=unit();
+  if(sel==='domain'){domTarget=true;domWant={x:p0.x,y:p0.y};active.add('domain');return;}
+  if(sel==='blue'||sel==='red'||sel==='purple'){
+    list.forEach(p=>{
+      if(sel==='blue'||sel==='purple')want.blue={x:p.x,y:p.y};
+      if(sel==='red'||sel==='purple')want.red={x:p.x,y:p.y};
+    });
+    active.add(sel);return;
+  }
+  if(sel==='fang'){const p1=list[1]||{x:p0.x+u*.18,y:p0.y-u*.08};setPower('fang',p0.x,p0.y,p1.x,p1.y);}
+  else if(sel==='gate')setPower('gate',W/2,H/2);
+  else setPower(sel,p0.x,p0.y);
+  active.add(sel);
+}
 
 /* Main loop */
 let last=performance.now(),lastLabel='';
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
+  if(!domInit&&W){domWant={x:W/2,y:H/2};domPos={x:W/2,y:H/2};domInit=true;}
   const active=new Set();domTarget=false;want.blue=null;want.red=null;
+  for(const k in PW)PW[k].want=false;
   camEffects(dt,t,active);
-  if(ptrs.size){
-    if(sel==='domain'){domTarget=true;active.add('domain');}
-    else ptrs.forEach(p=>{
-      if(sel==='blue'||sel==='purple')want.blue={x:p.x,y:p.y};
-      if(sel==='red'||sel==='purple')want.red={x:p.x,y:p.y};
-      active.add(sel);
-    });
-  }
-  orbStep(dt);
+  touchEffects(active);
+  const f=1-Math.exp(-dt*14);domPos.x+=(domWant.x-domPos.x)*f;domPos.y+=(domWant.y-domPos.y)*f;
+  orbStep(dt);powerStep(dt);
   if(merge.k>.05||blast.t>=0){active.delete('blue');active.delete('red');active.add('purple');}
   draw(dt,t);
   if(dots.length){ctx.fillStyle='rgba(255,255,255,.55)';for(const d of dots){ctx.beginPath();ctx.arc(d.x,d.y,2.5,0,6.283);ctx.fill();}}
-  let label=active.size?[...active].map(k=>NAMES[k]).join(' + '):(camOn?'Show a hand sign':'Touch and drag');
-  if(blast.t>=0)label='Purple blast';else if(merge.k>.05)label='Purple charging';
+  let label=active.size?[...active].map(k=>NAMES[k]).join(' + '):(camOn?(handsData.length&&performance.now()-seen<400?'Show a hand sign':'No hand in view'):'Touch and drag');
+  if(blast.t>=0)label='Twin star blast';else if(merge.k>.05)label='Twin star charging';
+  else if(chargeP>.02&&!domOn)label='Hollow dome charging';
   if(label!==lastLabel){chip.textContent=label;lastLabel=label;}
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
-/* Tips */
+/* Tips and guide */
 let tipTimer=0;
 function showTip(msg,autoHide){
   note.textContent=msg;note.hidden=false;clearTimeout(tipTimer);
-  if(autoHide)tipTimer=setTimeout(()=>{note.hidden=true;},10000);
+  if(autoHide)tipTimer=setTimeout(()=>{note.hidden=true;},9000);
 }
-const TIP_CAM='Point one finger on each hand. Bring the two fingertips together to charge the purple orb and fire it. Two fingers up (index and middle): domain flash. Open palm: blue swirl. Fist: red burst.';
-const TIP_IDLE='Pick an effect below and drag a finger on the screen. Purple: hold your finger down to charge and fire. Start the camera to use real hand signs.';
-helpBtn.addEventListener('click',()=>{if(!note.hidden){note.hidden=true;}else showTip(camOn?TIP_CAM:TIP_IDLE,false);});
+const TIP_CAM='Prop your phone up and stand back so both hands are in view. Tap ? to see every sign.';
+const TIP_IDLE='Pick an effect below and drag a finger on the screen. Start the camera to use real hand signs. Tap ? for every sign.';
+helpBtn.addEventListener('click',()=>{guide.hidden=!guide.hidden;});
 
 /* Camera */
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('script'));document.head.appendChild(s);});}
@@ -398,7 +647,11 @@ async function startCam(){
     if(!hands){
       hands=new window.Hands({locateFile:f=>HANDS_BASE+f});
       hands.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:.6,minTrackingConfidence:.5});
-      hands.onResults(r=>{handsData=r.multiHandLandmarks||[];seen=performance.now();});
+      hands.onResults(r=>{
+        const L=r.multiHandLandmarks||[],S=r.multiHandedness||[];
+        handsData=L.map((l,i)=>({l,s:S[i]&&typeof S[i].score==='number'?S[i].score:1})).filter(h=>h.s>=.7);
+        seen=performance.now();
+      });
       await hands.initialize();
     }
   }catch(e){
